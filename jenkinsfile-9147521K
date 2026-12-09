@@ -1,0 +1,71 @@
+// jenkinsfile-9147521K
+// Declarative pipeline for the CCWA release POC (RP-DV1C03 CWF, Requirement 2).
+// Put this file at the root of https://github.com/<your account>/dv1c03-repo-9147521K
+// The file name must be exactly: jenkinsfile-9147521K (Jenkins "Script Path").
+//
+// Note: Docker image names must be lowercase. The brief writes the image name as
+// "CCWA-9147521K-temp-svr-image", which Docker rejects ("repository name must be
+// lowercase"). Requirement 1 therefore creates "ccwa-9147521k-temp-svr-image".
+// Container names can use capitals, so the container names stay as the brief writes them.
+
+pipeline {
+    agent any
+
+    stages {
+
+        stage('STG1-9147521K') {
+            steps {
+                echo 'STG1-9147521K: Release environment For CCWA is ready.'
+            }
+        }
+
+        stage('STG2-9147521K') {
+            steps {
+                // Remove the app server container from the previous run (no error if it does not exist).
+                sh 'docker rm -f CCWA-9147521K-appsvr || true'
+                // Create a new app server container from the Requirement 1 image.
+                // -d: detached. -it: keep a TTY. --restart always: run continuously.
+                // -p 33100:80: Apache (port 80 in the container) on host port 33100.
+                // apache2ctl -D FOREGROUND keeps Apache as the main process of the container.
+                sh 'docker run -dit --restart always --name CCWA-9147521K-appsvr -p 33100:80 ccwa-9147521k-temp-svr-image apache2ctl -D FOREGROUND'
+                sh 'docker ps --filter name=CCWA-9147521K-appsvr'
+                echo 'STG2-9147521K: CCWA App Server is setup and running'
+            }
+        }
+
+        stage('STG3-9147521K') {
+            parallel {
+                stage('CCWA-Scope1-9147521K') {
+                    steps {
+                        echo 'Scope1 Validation Status Generated'
+                    }
+                }
+                stage('CCWA-Scope2-9147521K') {
+                    steps {
+                        echo 'Scope2 Validation Status Generated'
+                    }
+                }
+                stage('CCWA-Scope3-9147521K') {
+                    steps {
+                        echo 'Scope3 Validation Status Generated'
+                    }
+                }
+            }
+        }
+
+        stage('STG4-9147521K') {
+            steps {
+                // Jenkins shows two buttons: "Proceed" (continues) and "Abort" (aborts the whole build).
+                input message: 'After validation, proceed or abort the pipeline?', ok: 'Proceed'
+                echo 'STG4-9147521K: Approve to continue the pipeline.'
+            }
+        }
+
+        stage('STG5-9147521K') {
+            // Runs only if "Proceed" was selected in STG4. If "Abort" was selected, the build stops before this stage.
+            steps {
+                echo 'STG5-9147521K: Getting ready for next phase'
+            }
+        }
+    }
+}
