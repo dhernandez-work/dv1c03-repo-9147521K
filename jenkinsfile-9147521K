@@ -1,12 +1,12 @@
 // jenkinsfile-9147521K
-// Declarative pipeline for the CCWA release POC (RP-DV1C03 CWF, Requirement 2).
-// Put this file at the root of https://github.com/<your account>/dv1c03-repo-9147521K
-// The file name must be exactly: jenkinsfile-9147521K (Jenkins "Script Path").
+// Declarative release pipeline for CCWA, with five stages (CWF Requirement 2).
+// Jenkins gets this file from GitHub ("Pipeline script from SCM").
+// The Poll SCM trigger checks the repository for new commits every 3 minutes.
 //
-// Note: Docker image names must be lowercase. The brief writes the image name as
-// "CCWA-9147521K-temp-svr-image", which Docker rejects ("repository name must be
-// lowercase"). Requirement 1 therefore creates "ccwa-9147521k-temp-svr-image".
-// Container names can use capitals, so the container names stay as the brief writes them.
+// Requirement 1 created the image ccwa-9147521k-temp-svr-image outside the pipeline.
+// STG2 deploys the app server from this image to a staging environment on port 33100.
+// STG3 runs three validation stages at the same time (parallel).
+// STG4 is a manual approval: STG5 runs only after Proceed.
 
 pipeline {
     agent any
@@ -21,11 +21,11 @@ pipeline {
 
         stage('STG2-9147521K') {
             steps {
-                // Remove the app server container from the previous run (no error if it does not exist).
+                // Remove the app server from the last run; "|| true" stops an error if it is missing.
                 sh 'docker rm -f CCWA-9147521K-appsvr || true'
-                // Create a new app server container from the Requirement 1 image.
-                // -d: detached. -it: keep a TTY. --restart always: run continuously.
-                // -p 33100:80: Apache (port 80 in the container) on host port 33100.
+                // Start a new app server container from the Requirement 1 image.
+                // -dit: detached, with a terminal. --restart always: the container runs continuously.
+                // -p 33100:80: publish Apache (container port 80) on host port 33100.
                 // apache2ctl -D FOREGROUND keeps Apache as the main process of the container.
                 sh 'docker run -dit --restart always --name CCWA-9147521K-appsvr -p 33100:80 ccwa-9147521k-temp-svr-image apache2ctl -D FOREGROUND'
                 sh 'docker ps --filter name=CCWA-9147521K-appsvr'
@@ -55,14 +55,14 @@ pipeline {
 
         stage('STG4-9147521K') {
             steps {
-                // Jenkins shows two buttons: "Proceed" (continues) and "Abort" (aborts the whole build).
+                // Jenkins shows two buttons: Proceed goes on with the release; Abort stops the whole build.
                 input message: 'After validation, proceed or abort the pipeline?', ok: 'Proceed'
                 echo 'STG4-9147521K: Approve to continue the pipeline.'
             }
         }
 
         stage('STG5-9147521K') {
-            // Runs only if "Proceed" was selected in STG4. If "Abort" was selected, the build stops before this stage.
+            // Runs only after Proceed in STG4. After Abort, Jenkins skips this stage.
             steps {
                 echo 'STG5-9147521K: Getting ready for next phase'
             }
